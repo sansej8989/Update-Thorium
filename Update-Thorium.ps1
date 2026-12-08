@@ -17,6 +17,8 @@ $englishStrings = @{
     CheckingLatestVersion = "Checking latest version on GitHub..."
     LatestVersionGitHub = "[+] Latest version on GitHub: {0}"
     InstallerSize = "[+] Installer size: {0} MB"
+    ReleaseNotes = "[i] Release notes:"
+    NoReleaseNotes = "[i] No release notes provided."
     AlreadyUpToDate = "[OK] You have the latest version! No update needed.`n"
     UpdateAvailable = "[!] Found new update for your CPU architecture!"
     TargetFile = "Target file: {0}"
@@ -64,6 +66,8 @@ $ukrainianStrings = @{
     CheckingLatestVersion = "Перевірка останньої версії на GitHub..."
     LatestVersionGitHub = "[+] Остання версія на GitHub: {0}"
     InstallerSize = "[+] Розмір інсталятора: {0} МБ"
+    ReleaseNotes = "[i] Опис релізу:"
+    NoReleaseNotes = "[i] Опис релізу не надано."
     AlreadyUpToDate = "[OK] У вас остання версія! Оновлення не потрібне.`n"
     UpdateAvailable = "[!] Знайдено нове оновлення для вашої архітектури CPU!"
     TargetFile = "Цільовий файл: {0}"
@@ -248,8 +252,6 @@ Test-Administrator
 $cpuTarget = Get-CpuTarget
 Write-Host ($strings['AnalyzingSystem']) -ForegroundColor Gray
 Write-Host ($strings['YourProcessor'] -f $cpuTarget.CpuName) -ForegroundColor DarkGray
-Write-Host ($strings['RecommendedBuild'] -f $cpuTarget.Name) -ForegroundColor Yellow
-Write-Host $Line -ForegroundColor Gray
 
 $localPaths = @("$env:LOCALAPPDATA\Thorium\Application\thorium.exe", "$env:ProgramFiles\Thorium\Application\thorium.exe")
 $thoriumPath = $null
@@ -265,6 +267,7 @@ if (-not $thoriumPath) {
 try {
     $localVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($thoriumPath).FileVersion
     Write-Host ($strings['CurrentVersion'] -f $localVersion) -ForegroundColor Green
+    Write-Host ($strings['RecommendedBuild'] -f $cpuTarget.Name) -ForegroundColor Yellow
 } catch {
     Write-Host ($strings['ErrorReadingVersion'] -f $_) -ForegroundColor Red
     Read-Host ($strings['PressEnterToExit'])
@@ -352,6 +355,23 @@ try {
         Write-Host "$selectedRepoLabel" -ForegroundColor DarkYellow
     }
     Write-Host ($strings['InstallerSize'] -f [math]::Round($matchingAsset.size / 1MB, 2)) -ForegroundColor DarkGray
+
+    $releaseNotes = $latestValidRelease.body
+    if ([string]::IsNullOrWhiteSpace($releaseNotes)) {
+        Write-Host ($strings['NoReleaseNotes']) -ForegroundColor Gray
+    } else {
+        Write-Host ($strings['ReleaseNotes']) -ForegroundColor Gray
+        $cleanNotes = $releaseNotes -replace '\[([^\]]+)\]\([^)]+\)', '$1'
+        $cleanNotes = $cleanNotes -replace '[#*`>]', ''
+        $notesLines = $cleanNotes -split "`r?`n" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -First 5
+        foreach ($noteLine in $notesLines) {
+            Write-Host "  $($noteLine.Trim())" -ForegroundColor DarkGray
+        }
+        $allNoteLines = @($cleanNotes -split "`r?`n" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        if ($allNoteLines.Count -gt 5) {
+            Write-Host "  ..." -ForegroundColor DarkGray
+        }
+    }
     Write-Host $Line -ForegroundColor Gray
 
     $cmp = Compare-Versions -Version1 $cleanLocalVersion -Version2 $latestVersion
